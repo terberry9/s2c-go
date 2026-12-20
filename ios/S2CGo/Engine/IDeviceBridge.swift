@@ -375,7 +375,7 @@ final class IDeviceBridge: @unchecked Sendable {
             guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress else {
                 return nil
             }
-            return idevice_pairing_file_from_bytes(base, pairingFileData.count, &pairingPtr)
+            return idevice_pairing_file_from_bytes(base, UInt(pairingFileData.count), &pairingPtr)
         }
         if let readErr {
             throw consumeError(readErr, stage: "Parse Pairing File")

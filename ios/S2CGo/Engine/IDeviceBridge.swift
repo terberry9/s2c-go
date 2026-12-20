@@ -29,7 +29,7 @@ enum IDeviceBridgeError: LocalizedError {
 /// - iOS 17 / 18 / 26+: CoreDeviceProxy -> Software TCP Adapter -> RSD Handshake -> RemoteServer -> DVT LocationSimulation
 /// - iOS <= 16 fallback: Lockdown LocationSimulationService
 /// - Persistent connection + periodic refresh so iOS never reverts to real GPS while active.
-final class IDeviceBridge {
+final class IDeviceBridge: @unchecked Sendable {
     private static var loggerInitialized = false
     private let queue = DispatchQueue(label: "com.s2cgo.idevice.bridge", qos: .userInitiated)
 
@@ -82,7 +82,7 @@ final class IDeviceBridge {
 
     /// Simulate a GPS coordinate (latitude, longitude).
     func setLocation(latitude: Double, longitude: Double) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async { [weak self] in
                 guard let self else {
                     continuation.resume(throwing: IDeviceBridgeError.notConnected)
@@ -100,7 +100,7 @@ final class IDeviceBridge {
 
     /// Restore the device's real GPS location.
     func clearLocation() async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async { [weak self] in
                 guard let self else {
                     continuation.resume(throwing: IDeviceBridgeError.notConnected)
@@ -371,7 +371,7 @@ final class IDeviceBridge {
 
     private func makeTCPProvider(deviceIP: String, pairingFileData: Data) throws -> OpaquePointer {
         var pairingPtr: OpaquePointer?
-        let readErr: UnsafeMutablePointer<IdeviceFfiError>? = pairingFileData.withUnsafeBytes { rawBuffer in
+        let readErr: UnsafeMutablePointer<IdeviceFfiError>? = pairingFileData.withUnsafeBytes { (rawBuffer) -> UnsafeMutablePointer<IdeviceFfiError>? in
             guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress else {
                 return nil
             }

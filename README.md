@@ -78,6 +78,19 @@
 
 ---
 
+## Auto-Sign IPA dengan Sertifikat Developer Anda (`.p12` + `.mobileprovision`)
+
+Jika Anda memiliki sertifikat developer (`.p12`) dan `.mobileprovision`, Anda bisa membuat GitHub Actions menandatangani **`S2CGo-Signed.ipa`** secara otomatis dan aman menggunakan **GitHub Repository Secrets** (file sertifikat tidak pernah di-commit ke repo):
+
+1. **Cara cepat di Windows**: Jalankan PowerShell script [`scripts/upload-secrets-windows.ps1`](scripts/upload-secrets-windows.ps1) — cukup drag & drop `.p12` dan `.mobileprovision`, script akan mengenkripsi ke GitHub Secrets dan langsung menjalankan workflow signing.
+2. **Atau manual di GitHub**: Buka **Settings → Secrets and variables → Actions** dan tambahkan 3 secrets:
+   - `P12_BASE64`: isi file `.p12` dalam Base64
+   - `P12_PASSWORD`: password `.p12`
+   - `PROVISION_BASE64`: isi file `.mobileprovision` dalam Base64
+3. Buka tab **Actions → Sign S2C Go iOS IPA (Developer Cert) → Run workflow** → download artifact **`S2CGo-Signed-IPA`** (`S2CGo-Signed.ipa`)!
+
+---
+
 ## Struktur Proyek
 
 ```text

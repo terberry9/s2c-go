@@ -162,24 +162,77 @@ function stopActiveSimProcess() {
   }
 }
 
+function scanUsbmuxDevices(timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const bin = getBinaryPath('idevice_id');
+    if (!fs.existsSync(bin)) return resolve([]);
+
+    const child = spawn(bin, [], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let finished = false;
+
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { child.kill(); } catch {}
+
+      const devices = [];
+      const seen = new Set();
+      const blockRegex = /UsbmuxdDevice\s*\{([\s\S]*?)\}/g;
+      let match;
+      while ((match = blockRegex.exec(out)) !== null) {
+        const block = match[1];
+        const udidMatch = block.match(/udid:\s*"([^"]+)"/);
+        const connMatch = block.match(/connection_type:\s*([^,\r\n]+)/);
+        if (udidMatch) {
+          const udid = udidMatch[1].trim();
+          const connRaw = connMatch ? connMatch[1].trim() : 'Usb';
+          const connType = /Usb/i.test(connRaw) ? 'USB' : 'Wi-Fi';
+          if (!seen.has(udid)) {
+            seen.add(udid);
+            devices.push({ udid, connection: connType });
+          }
+        }
+      }
+      resolve(devices);
+    };
+
+    child.stdout.on('data', (chunk) => {
+      out += chunk.toString();
+      // idevice_id prints the initial `[ ... ]` list and then stays alive watching hotplug events
+      if (/\[\s*\]/.test(out) || /\n\]\r?\n?/.test(out)) {
+        setTimeout(done, 80);
+      }
+    });
+
+    child.on('exit', done);
+    child.on('error', done);
+    const timer = setTimeout(done, timeoutMs);
+  });
+}
+
 async function listDevices() {
   if (!hasNativeTools()) return [];
-  const { stdout } = await runTool('idevice_id', ['-l'], 8000);
-  const lines = stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const uniqueUdids = Array.from(new Set(lines));
+  const rawDevices = await scanUsbmuxDevices(2500);
   const devices = [];
 
-  for (const udid of uniqueUdids) {
-    let info = { udid, name: 'iPhone', iosVersion: 'Unknown', model: 'iOS Device', connection: 'USB/Wi-Fi' };
+  for (const dev of rawDevices) {
+    let info = {
+      udid: dev.udid,
+      name: 'iPhone',
+      iosVersion: 'Unknown',
+      model: 'iOS Device',
+      connection: dev.connection,
+    };
     try {
-      const { stdout: rawInfo } = await runTool('idevice-tools', ['--udid', udid, 'ideviceinfo'], 6000);
+      const { stdout: rawInfo } = await runTool('idevice-tools', ['--udid', dev.udid, 'ideviceinfo'], 8000);
       const getField = (key) => {
-        const m = rawInfo.match(new RegExp(`^\\s*${key}\\s*[:=]\\s*(.+)$`, 'mi'));
-        return m ? m[1].trim().replace(/^"|"$/g, '') : null;
+        // Match Rust Debug plist format: "DeviceName": String(\n "My iPhone",\n)
+        const rustMatch = rawInfo.match(new RegExp(`"${key}"\\s*:\\s*String\\(\\s*"([^"]+)"`, 'i'));
+        if (rustMatch) return rustMatch[1].trim();
+        const plainMatch = rawInfo.match(new RegExp(`^\\s*${key}\\s*[:=]\\s*(.+)$`, 'mi'));
+        return plainMatch ? plainMatch[1].trim().replace(/^"|"$/g, '') : null;
       };
       info.name = getField('DeviceName') || info.name;
       info.iosVersion = getField('ProductVersion') || info.iosVersion;

@@ -1,0 +1,13 @@
+# S2C Go Local Loopback VPN Profile for Clash Mi (App Store)
+# Routes 10.7.0.1 back to the iPhone's own lockdownd/CoreDevice developer services
+# while keeping all normal Wi-Fi / cellular internet traffic untouched (DIRECT).
+mode: rule
+proxies: []
+rules:
+  - MATCH,DIRECT
+tun:
+  enable: true
+  stack: gvisor
+  auto-route: true
+  loopback-address:
+    - 10.7.0.1

@@ -1,0 +1,18 @@
+# macOS / Xcode
+.DS_Store
+ios/S2CGo.xcodeproj
+ios/build/
+ios/dist/
+ios/Frameworks/
+*.xcarchive
+*.ipa
+DerivedData/
+
+# Desktop Companion runtime binaries & user pairing records
+desktop/bin/
+desktop/pairings/
+desktop/node_modules/
+
+# Logs & temporary files
+*.log
+.env

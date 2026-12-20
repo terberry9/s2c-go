@@ -1,0 +1,13 @@
+{
+  "name": "s2c-go-desktop",
+  "version": "1.0.0",
+  "description": "S2C Go Desktop Companion — iOS GPS Location Simulator (USB & Wi-Fi) + Standalone iPhone Pairing File Exporter",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

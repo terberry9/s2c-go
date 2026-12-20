@@ -1,0 +1,110 @@
+name: Build S2C Go (iOS IPA + Desktop Check)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  desktop-check:
+    name: Verify Desktop Companion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check desktop server & frontend
+        run: |
+          node --check desktop/server.js
+          node --check desktop/public/app.js
+
+  build-ios:
+    name: Build S2C Go iOS IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Download IDevice.xcframework (jkcoxson/idevice v0.1.68)
+        run: |
+          mkdir -p ios/Frameworks
+          curl -fL "https://github.com/jkcoxson/idevice/releases/download/v0.1.68/idevice-xcframework-v0.1.68.zip" -o /tmp/idevice-xcframework.zip
+          unzip -q /tmp/idevice-xcframework.zip -d /tmp/idevice-xcf
+          if [ -d "/tmp/idevice-xcf/swift/IDevice.xcframework" ]; then
+            mv /tmp/idevice-xcf/swift/IDevice.xcframework ios/Frameworks/IDevice.xcframework
+          elif [ -d "/tmp/idevice-xcf/IDevice.xcframework" ]; then
+            mv /tmp/idevice-xcf/IDevice.xcframework ios/Frameworks/IDevice.xcframework
+          else
+            find /tmp/idevice-xcf -maxdepth 3 -name "*.xcframework" -exec mv {} ios/Frameworks/IDevice.xcframework \;
+          fi
+          ls -la ios/Frameworks/IDevice.xcframework
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build S2CGo (Sideload / Free Apple ID Edition)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project S2CGo.xcodeproj \
+            -scheme S2CGo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/sideload \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build S2CGoFull (Built-In Loopback VPN Edition)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project S2CGo.xcodeproj \
+            -scheme S2CGoFull \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/full \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Unsigned IPAs
+        working-directory: ios
+        run: |
+          mkdir -p dist
+
+          # Package S2CGo-iOS.ipa (Free Apple ID + LocalDevVPN / StosVPN)
+          rm -rf /tmp/ipa_sideload && mkdir -p /tmp/ipa_sideload/Payload
+          cp -R build/sideload/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_sideload/Payload/
+          (cd /tmp/ipa_sideload && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-iOS.ipa" Payload)
+
+          # Package S2CGo-FullTunnel-iOS.ipa (Paid Apple Developer ID with Built-In VPN Tunnel)
+          rm -rf /tmp/ipa_full && mkdir -p /tmp/ipa_full/Payload
+          cp -R build/full/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_full/Payload/
+          (cd /tmp/ipa_full && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-FullTunnel-iOS.ipa" Payload)
+
+          ls -lh dist/
+
+      - name: Upload iOS IPA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: S2CGo-iOS-IPAs
+          path: ios/dist/*.ipa
+
+      - name: Create GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        permissions:
+          contents: write
+        with:
+          files: ios/dist/*.ipa
+          generate_release_notes: true

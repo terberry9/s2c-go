@@ -285,7 +285,7 @@ final class IDeviceBridge: @unchecked Sendable {
             lastLatitude = latitude
             lastLongitude = longitude
 
-        case .disconnected:
+        case .disconnected, .directZeroPC:
             throw IDeviceBridgeError.notConnected
         }
     }
@@ -311,7 +311,7 @@ final class IDeviceBridge: @unchecked Sendable {
                 throw consumeError(err, stage: "Clear Lockdown Location")
             }
 
-        case .disconnected:
+        case .disconnected, .directZeroPC:
             throw IDeviceBridgeError.notConnected
         }
     }

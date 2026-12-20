@@ -488,9 +488,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 500, { error: `Unexpected pairing output: ${out.stdout}` });
       }
       const safeId = (body.udid || 'iphone').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16) || 'iphone';
-      const filename = `S2CGo-${safeId}.mobiledevicepairing`;
+      const filename = `S2CGo-${safeId}.plist`;
+      const legacyFilename = `S2CGo-${safeId}.mobiledevicepairing`;
       const outPath = path.join(PAIRINGS_DIR, filename);
       fs.writeFileSync(outPath, plistContent, 'utf8');
+      fs.writeFileSync(path.join(PAIRINGS_DIR, legacyFilename), plistContent, 'utf8');
       const lanUrl = `http://${getLanIPv4()}:${PORT}/pairings/${encodeURIComponent(filename)}`;
       return sendJson(res, 200, {
         ok: true,

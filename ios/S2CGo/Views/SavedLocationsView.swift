@@ -35,7 +35,7 @@ struct SavedLocationsView: View {
             }
             .fileImporter(
                 isPresented: $showGPXImporter,
-                allowedContentTypes: [.xml, .data],
+                allowedContentTypes: [.item],
                 allowsMultipleSelection: false
             ) { result in
                 if case .success(let urls) = result, let first = urls.first {

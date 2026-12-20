@@ -6,6 +6,8 @@ struct SetupSheetView: View {
     @ObservedObject var tunnelManager: TunnelManager
     @Environment(\.dismiss) private var dismiss
     @State private var showPairingImporter = false
+    @State private var remotePairingURL = ""
+    @State private var isDownloadingPairing = false
 
     var body: some View {
         NavigationStack {
@@ -75,7 +77,23 @@ struct SetupSheetView: View {
                     Button {
                         showPairingImporter = true
                     } label: {
-                        Label(appState.hasPairingFile ? "Replace Pairing File" : "Import Pairing File", systemImage: "square.and.arrow.down")
+                        Label(appState.hasPairingFile ? "Replace Pairing File" : "Import Pairing File (.mobiledevicepairing / .plist)", systemImage: "square.and.arrow.down")
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField("http://PC-IP:3478/pairings/...", text: $remotePairingURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .font(.system(size: 12, design: .monospaced))
+                        Button(isDownloadingPairing ? "..." : "Fetch") {
+                            Task {
+                                isDownloadingPairing = true
+                                await appState.importPairingFromRemoteURL(remotePairingURL)
+                                isDownloadingPairing = false
+                            }
+                        }
+                        .disabled(remotePairingURL.trimmingCharacters(in: .whitespaces).isEmpty || isDownloadingPairing)
                     }
 
                     if appState.hasPairingFile {
@@ -197,7 +215,7 @@ struct SetupSheetView: View {
             }
             .fileImporter(
                 isPresented: $showPairingImporter,
-                allowedContentTypes: [.data, .propertyList, .xml],
+                allowedContentTypes: [.item],
                 allowsMultipleSelection: false
             ) { result in
                 if case .success(let urls) = result, let first = urls.first {

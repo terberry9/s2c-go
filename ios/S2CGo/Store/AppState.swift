@@ -137,22 +137,48 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
 
         do {
             let data = try Data(contentsOf: url)
-            guard !data.isEmpty else {
-                log(.error, "Selected pairing file is empty.")
-                showToast("Pairing file is empty")
-                return
-            }
-            try data.write(to: pairingFileURL, options: .atomic)
-            let name = url.lastPathComponent
-            UserDefaults.standard.set(name, forKey: "s2cgo.pairingFileName")
-            hasPairingFile = true
-            pairingFileName = name
-            log(.success, "Imported pairing file: \(name) (\(data.count) bytes)")
-            showToast("Pairing file imported")
+            try savePairingData(data, displayName: url.lastPathComponent)
         } catch {
             log(.error, "Failed to import pairing file: \(error.localizedDescription)")
             showToast("Import failed")
         }
+    }
+
+    func importPairingFromRemoteURL(_ urlString: String) async {
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed) else {
+            log(.error, "Invalid pairing URL: \(trimmed)")
+            showToast("Invalid URL")
+            return
+        }
+        do {
+            log(.info, "Downloading pairing file from \(trimmed)...")
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                log(.error, "HTTP \(http.statusCode) downloading pairing file.")
+                showToast("Download error (\(http.statusCode))")
+                return
+            }
+            let name = url.lastPathComponent.isEmpty ? "downloaded.mobiledevicepairing" : url.lastPathComponent
+            try savePairingData(data, displayName: name)
+        } catch {
+            log(.error, "Pairing download failed: \(error.localizedDescription)")
+            showToast("Download failed")
+        }
+    }
+
+    private func savePairingData(_ data: Data, displayName: String) throws {
+        guard !data.isEmpty else {
+            log(.error, "Selected pairing file is empty.")
+            showToast("Pairing file is empty")
+            return
+        }
+        try data.write(to: pairingFileURL, options: .atomic)
+        UserDefaults.standard.set(displayName, forKey: "s2cgo.pairingFileName")
+        hasPairingFile = true
+        pairingFileName = displayName
+        log(.success, "Imported pairing file: \(displayName) (\(data.count) bytes)")
+        showToast("Pairing file imported")
     }
 
     func removePairingFile() {

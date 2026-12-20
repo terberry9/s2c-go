@@ -79,32 +79,60 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package Unsigned IPAs
+      - name: Build S2CGoZeroPC (100% Zero-PC Direct CLSimulationManager Edition)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project S2CGo.xcodeproj \
+            -scheme S2CGoZeroPC \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/zeropc \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPAs & TrollStore TIPA
         working-directory: ios
         run: |
           mkdir -p dist
 
-          # Package S2CGo-iOS.ipa (Free Apple ID + LocalDevVPN / StosVPN)
+          # 1. S2CGo-iOS.ipa (Free Apple ID + LocalDevVPN / StosVPN)
           rm -rf /tmp/ipa_sideload && mkdir -p /tmp/ipa_sideload/Payload
           cp -R build/sideload/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_sideload/Payload/
           (cd /tmp/ipa_sideload && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-iOS.ipa" Payload)
 
-          # Package S2CGo-FullTunnel-iOS.ipa (Paid Apple Developer ID with Built-In VPN Tunnel)
+          # 2. S2CGo-FullTunnel-iOS.ipa (Paid Apple Developer ID with Built-In VPN Tunnel)
           rm -rf /tmp/ipa_full && mkdir -p /tmp/ipa_full/Payload
           cp -R build/full/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_full/Payload/
           (cd /tmp/ipa_full && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-FullTunnel-iOS.ipa" Payload)
 
+          # 3. S2CGo-ZeroPC.tipa & S2CGo-ZeroPC.ipa (100% Zero-PC Direct CLSimulationManager for TrollStore / Jailbreak)
+          rm -rf /tmp/ipa_zeropc && mkdir -p /tmp/ipa_zeropc/Payload
+          cp -R build/zeropc/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_zeropc/Payload/
+          # Embed com.apple.locationd.simulation & platform-application entitlements cleanly via ad-hoc codesign
+          codesign --force --sign - --entitlements S2CGo/S2CGoZeroPC.entitlements --preserve-metadata=identifier /tmp/ipa_zeropc/Payload/S2CGo.app
+          codesign -d --entitlements :- /tmp/ipa_zeropc/Payload/S2CGo.app
+          (cd /tmp/ipa_zeropc && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-ZeroPC.tipa" Payload)
+          cp "${GITHUB_WORKSPACE}/ios/dist/S2CGo-ZeroPC.tipa" "${GITHUB_WORKSPACE}/ios/dist/S2CGo-ZeroPC.ipa"
+
           ls -lh dist/
 
-      - name: Upload iOS IPA Artifacts
+      - name: Upload iOS IPA & TIPA Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: S2CGo-iOS-IPAs
-          path: ios/dist/*.ipa
+          path: |
+            ios/dist/*.ipa
+            ios/dist/*.tipa
 
       - name: Create GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ios/dist/*.ipa
+          files: |
+            ios/dist/*.ipa
+            ios/dist/*.tipa
           generate_release_notes: true

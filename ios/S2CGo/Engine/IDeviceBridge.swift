@@ -1,3 +1,4 @@
+#if !ZERO_PC_DIRECT
 import Darwin
 import Foundation
 import IDevice
@@ -427,3 +428,4 @@ final class IDeviceBridge: @unchecked Sendable {
         return IDeviceBridgeError.ffiError(stage: stage, code: code, message: message)
     }
 }
+#endif

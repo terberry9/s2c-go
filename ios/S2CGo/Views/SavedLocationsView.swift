@@ -49,7 +49,19 @@ struct SavedLocationsView: View {
     @ViewBuilder
     private func locationList(_ items: [SavedLocation], emptyMessage: String) -> some View {
         if items.isEmpty {
-            ContentUnavailableView("Empty", systemImage: "mappin.slash", description: Text(emptyMessage))
+            VStack(spacing: 12) {
+                Image(systemName: "mappin.slash")
+                    .font(.system(size: 40))
+                    .foregroundStyle(.secondary)
+                Text("Empty")
+                    .font(.headline)
+                Text(emptyMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
                 ForEach(items) { item in

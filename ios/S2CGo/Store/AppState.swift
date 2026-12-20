@@ -6,7 +6,12 @@ import SwiftUI
 @MainActor
 final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: - Core Engines
+    #if ZERO_PC_DIRECT
+    let isZeroPCDirectEdition: Bool = true
+    #else
+    let isZeroPCDirectEdition: Bool = false
     let bridge = IDeviceBridge()
+    #endif
     let tunnelManager = TunnelManager()
     let routeSimulator = RouteSimulator()
     private let locationManager = CLLocationManager()
@@ -70,8 +75,18 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
         locationManager.startUpdatingLocation()
 
         loadSavedLocations()
+        #if ZERO_PC_DIRECT
+        if S2CDirectLocationBridge.shared().isAvailable {
+            connectionStatus = .connected(.directZeroPC)
+            log(.success, "S2C Go Zero-PC Direct Engine active (CLSimulationManager). No PC, cable, pairing file, or VPN required.")
+        } else {
+            connectionStatus = .error("CLSimulationManager unavailable")
+            log(.error, "CLSimulationManager is not available on this device.")
+        }
+        #else
         checkExistingPairingFile()
         log(.info, "S2C Go initialized. Ready for standalone iOS GPS simulation.")
+        #endif
     }
 
     // MARK: - CLLocationManagerDelegate
@@ -150,6 +165,17 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: - Connection Lifecycle
     func connect() async {
+        #if ZERO_PC_DIRECT
+        if S2CDirectLocationBridge.shared().isAvailable {
+            connectionStatus = .connected(.directZeroPC)
+            log(.success, "Direct Zero-PC CLSimulationManager ready.")
+            showToast("Zero-PC Engine Ready")
+        } else {
+            connectionStatus = .error("CLSimulationManager unavailable")
+            log(.error, "CLSimulationManager unavailable.")
+        }
+        return
+        #else
         guard hasPairingFile, let data = try? Data(contentsOf: pairingFileURL) else {
             connectionStatus = .error("Missing pairing file")
             log(.warning, "Cannot connect: no pairing file imported yet.")
@@ -176,15 +202,45 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
             log(.error, error.localizedDescription)
             showToast("Connection failed")
         }
+        #endif
     }
 
     func disconnect() async {
         routeSimulator.stop()
         stopJoystickLoop()
+        #if ZERO_PC_DIRECT
+        try? S2CDirectLocationBridge.shared().clearLocation()
+        isSimulating = false
+        simulatedCoordinate = nil
+        log(.info, "Cleared direct simulated location.")
+        #else
         await bridge.disconnect()
         connectionStatus = .disconnected
         isSimulating = false
         log(.info, "Disconnected from iOS developer service.")
+        #endif
+    }
+
+    private func sendLocationToEngine(latitude: Double, longitude: Double, speed: Double = 0, course: Double = 0) async throws {
+        #if ZERO_PC_DIRECT
+        try S2CDirectLocationBridge.shared().setLatitude(
+            latitude,
+            longitude: longitude,
+            altitude: 10.0,
+            speed: speed,
+            course: course
+        )
+        #else
+        try await bridge.setLocation(latitude: latitude, longitude: longitude)
+        #endif
+    }
+
+    private func clearLocationInEngine() async throws {
+        #if ZERO_PC_DIRECT
+        try S2CDirectLocationBridge.shared().clearLocation()
+        #else
+        try await bridge.clearLocation()
+        #endif
     }
 
     // MARK: - Core Location Simulation Actions
@@ -200,7 +256,7 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
 
         let previous = simulatedCoordinate ?? realCoordinate
         do {
-            try await bridge.setLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            try await sendLocationToEngine(latitude: coordinate.latitude, longitude: coordinate.longitude)
             simulatedCoordinate = coordinate
             selectedCoordinate = coordinate
             isSimulating = true
@@ -228,7 +284,7 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
         stopJoystickLoop()
         if connectionStatus.isConnected {
             do {
-                try await bridge.clearLocation()
+                try await clearLocationInEngine()
                 log(.success, "Restored real iPhone GPS location.")
                 showToast("Real GPS restored")
             } catch {
@@ -281,10 +337,15 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
         log(.info, "Starting route (\(coords.count) pts, \(String(format: "%.1f", speedMetersPerSecond * 3.6)) km/h)")
 
         routeSimulator.start(
-            onCoordinateUpdate: { [weak self] coord, _ in
+            onCoordinateUpdate: { [weak self] coord, heading in
                 guard let self else { return }
                 do {
-                    try await self.bridge.setLocation(latitude: coord.latitude, longitude: coord.longitude)
+                    try await self.sendLocationToEngine(
+                        latitude: coord.latitude,
+                        longitude: coord.longitude,
+                        speed: self.speedMetersPerSecond,
+                        course: heading
+                    )
                     self.simulatedCoordinate = coord
                 } catch {
                     self.log(.error, "Route update error: \(error.localizedDescription)")
@@ -353,7 +414,12 @@ final class AppState: NSObject, ObservableObject, CLLocationManagerDelegate {
                 )
 
                 do {
-                    try await self.bridge.setLocation(latitude: nextCoord.latitude, longitude: nextCoord.longitude)
+                    try await self.sendLocationToEngine(
+                        latitude: nextCoord.latitude,
+                        longitude: nextCoord.longitude,
+                        speed: self.speedMetersPerSecond * activeMag,
+                        course: self.joystickLockedHeading
+                    )
                     self.simulatedCoordinate = nextCoord
                     self.selectedCoordinate = nextCoord
                     self.isSimulating = true

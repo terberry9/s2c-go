@@ -18,16 +18,45 @@ struct SetupSheetView: View {
                             .scaledToFit()
                             .frame(width: 52, height: 52)
                         VStack(alignment: .leading, spacing: 4) {
+                            #if ZERO_PC_DIRECT
+                            Text("S2C Go Zero-PC Standalone")
+                                .font(.headline)
+                            Text("100% standalone on-device GPS simulation via CLSimulationManager. Zero PC, zero cable, zero pairing file, zero VPN.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            #else
                             Text("S2C Go Standalone Engine")
                                 .font(.headline)
                             Text("On-device iOS 17/18/26+ CoreDevice DVT & Lockdown GPS simulation without PC/Mac.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            #endif
                         }
                     }
                     .padding(.vertical, 4)
                 }
 
+                #if ZERO_PC_DIRECT
+                Section("Zero-PC Direct Engine Status") {
+                    HStack {
+                        Image(systemName: appState.connectionStatus.isConnected ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(appState.connectionStatus.isConnected ? .green : .orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(appState.connectionStatus.label)
+                                .font(.subheadline.bold())
+                            Text("Install via TrollStore (.tipa) or Jailbroken iOS so locationd accepts com.apple.locationd.simulation directly on-device.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Button {
+                        Task { await appState.resetToRealLocation() }
+                    } label: {
+                        Label("Restore Real iPhone GPS", systemImage: "arrow.counterclockwise")
+                    }
+                }
+                #else
                 // Step 1: Pairing File
                 Section("1. Pairing File (.mobiledevicepairing)") {
                     HStack {
@@ -126,6 +155,7 @@ struct SetupSheetView: View {
                         }
                     }
                 }
+                #endif
 
                 // Simulation Settings
                 Section("Simulation Preferences") {

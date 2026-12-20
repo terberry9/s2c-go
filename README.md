@@ -11,6 +11,19 @@
 
 ---
 
+## Varian Edisi iOS S2C Go (Pilih Sesuai iPhone Anda)
+
+| File Build | Kebutuhan PC/Mac | Kebutuhan VPN / Pairing | Cocok Untuk |
+| :--- | :---: | :---: | :--- |
+| **`S2CGo-ZeroPC.tipa`** / **`S2CGo-ZeroPC.ipa`** | **TIDAK PERLU SAMA SEKALI (0% PC)** | **TIDAK PERLU** (langsung `CLSimulationManager` bawaan iOS) | **TrollStore** (iOS 16.0–17.0) & **Jailbreak** (Dopamine / palera1n). Langsung install & pakai 100% mandiri di iPhone! |
+| **`S2CGo-iOS.ipa`** | 1x saat pairing awal saja, setelah itu **mandiri tanpa PC** | LocalDevVPN / StosVPN (gratis di App Store) + file pairing 1x | **iPhone Non-Jailbreak iOS 17/18/26+** menggunakan **Free Apple ID** (SideStore / AltStore / Sideloadly). |
+| **`S2CGo-FullTunnel-iOS.ipa`** | 1x saat pairing awal saja, setelah itu **mandiri tanpa PC** | **VPN Loopback sudah built-in** + file pairing 1x | **iPhone Non-Jailbreak iOS 17/18/26+** menggunakan **Paid Apple Developer Certificate**. |
+
+> **Catatan Teknis Jujur untuk iOS 17.1+ / 18 / 26+ Non-Jailbreak:**
+> Sandbox kernel Apple di iPhone non-jailbreak (tanpa TrollStore) memblokir aplikasi biasa dari memanggil `CLSimulationManager` secara langsung. Karena itu, di iOS 17.1+ non-jailbreak, bahkan aplikasi komersial seperti Tenorshare iAnyGo iOS tetap membutuhkan salah satu dari: (a) file pairing 1x + local VPN (`S2CGo-iOS.ipa` / `S2CGo-FullTunnel-iOS.ipa`), atau (b) dongle hardware GPS Bluetooth eksternal. Sedangkan di **TrollStore / Jailbreak**, **`S2CGo-ZeroPC.tipa`** benar-benar berdiri sendiri **100% tanpa PC, tanpa kabel, tanpa pairing, dan tanpa VPN**.
+
+---
+
 ## Fitur Utama
 
 - **iOS Standalone Mode (Tanpa PC/Mac setelah pairing awal 1x)**:

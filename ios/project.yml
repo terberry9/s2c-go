@@ -73,6 +73,30 @@ targets:
       - sdk: MapKit.framework
       - sdk: CoreLocation.framework
 
+  S2CGoZeroPC:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: S2CGo
+    info:
+      path: S2CGo/Info.plist
+    entitlements:
+      path: S2CGo/S2CGoZeroPC.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.s2cgo.zeropc
+        PRODUCT_NAME: S2CGo
+        DISPLAY_NAME: S2C Go
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_OBJC_BRIDGING_HEADER: S2CGo/S2CGo-Bridging-Header.h
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ZERO_PC_DIRECT"
+    dependencies:
+      - sdk: MapKit.framework
+      - sdk: CoreLocation.framework
+
   S2CGoTunnelExtension:
     type: app-extension
     platform: iOS
@@ -101,5 +125,11 @@ schemes:
     build:
       targets:
         S2CGoFull: all
+    archive:
+      config: Release
+  S2CGoZeroPC:
+    build:
+      targets:
+        S2CGoZeroPC: all
     archive:
       config: Release

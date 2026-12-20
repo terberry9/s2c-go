@@ -66,6 +66,7 @@ enum RouteLoopMode: String, CaseIterable, Identifiable, Codable {
 
 enum ConnectionBackend: String, Codable {
     case disconnected = "Disconnected"
+    case directZeroPC = "Direct On-Device (Zero PC)"
     case coreDeviceDVT = "iOS 17+ CoreDevice (DVT)"
     case lockdownLegacy = "iOS <=16 Lockdown"
 }

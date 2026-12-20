@@ -97,6 +97,47 @@ targets:
       - sdk: MapKit.framework
       - sdk: CoreLocation.framework
 
+  S2CGoLocalVPN:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: S2CGoLocalVPN
+      - path: S2CGo/Assets.xcassets
+    info:
+      path: S2CGoLocalVPN/Info.plist
+    entitlements:
+      path: S2CGoLocalVPN/S2CGoLocalVPN.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.s2cgo.localvpn
+        PRODUCT_NAME: S2CGoLocalVPN
+        DISPLAY_NAME: S2C Go LocalVPN
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - target: S2CGoLocalVPNExtension
+      - sdk: NetworkExtension.framework
+
+  S2CGoLocalVPNExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: S2CGoTunnelExtension/PacketTunnelProvider.swift
+    info:
+      path: S2CGoTunnelExtension/Info.plist
+    entitlements:
+      path: S2CGoTunnelExtension/S2CGoTunnelExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.s2cgo.localvpn.tunnel
+        PRODUCT_NAME: S2CGoLocalVPNExtension
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    dependencies:
+      - sdk: NetworkExtension.framework
+
   S2CGoTunnelExtension:
     type: app-extension
     platform: iOS
@@ -131,5 +172,11 @@ schemes:
     build:
       targets:
         S2CGoZeroPC: all
+    archive:
+      config: Release
+  S2CGoLocalVPN:
+    build:
+      targets:
+        S2CGoLocalVPN: all
     archive:
       config: Release

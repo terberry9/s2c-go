@@ -72,8 +72,10 @@ final class TunnelManager: ObservableObject {
     func loadBuiltInTunnelManager() async {
         do {
             let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+            let mainBundleId = Bundle.main.bundleIdentifier ?? "com.s2cgo.app"
+            let expectedTunnelId = "\(mainBundleId).tunnel"
             if let existing = managers.first(where: {
-                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == "com.s2cgo.app.tunnel"
+                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == expectedTunnelId
             }) {
                 self.tunnelProviderManager = existing
                 self.builtInTunnelActive = existing.connection.status == .connected
@@ -94,11 +96,12 @@ final class TunnelManager: ObservableObject {
         do {
             let manager = tunnelProviderManager ?? NETunnelProviderManager()
             let proto = NETunnelProviderProtocol()
-            proto.providerBundleIdentifier = "com.s2cgo.app.tunnel"
+            let mainBundleId = Bundle.main.bundleIdentifier ?? "com.s2cgo.app"
+            proto.providerBundleIdentifier = "\(mainBundleId).tunnel"
             proto.serverAddress = "10.7.0.1"
             proto.providerConfiguration = [
-                "tunnelAddress": "10.7.0.1",
-                "subnetMask": "255.255.255.0"
+                "TunnelIfaceIP": "10.7.1.1",
+                "TunnelPeerIP": "10.7.0.1"
             ]
             manager.protocolConfiguration = proto
             manager.localizedDescription = "S2C Go Local Loopback"

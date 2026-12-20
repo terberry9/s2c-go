@@ -94,25 +94,44 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Build S2CGoLocalVPN (Standalone LocalDevVPN P2P Loopback Replacement)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project S2CGo.xcodeproj \
+            -scheme S2CGoLocalVPN \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/localvpn \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
       - name: Package IPAs & TrollStore TIPA
         working-directory: ios
         run: |
           mkdir -p dist
 
-          # 1. S2CGo-iOS.ipa (Free Apple ID + LocalDevVPN / StosVPN)
+          # 1. S2CGo-iOS.ipa (Free Apple ID + LocalVPN)
           rm -rf /tmp/ipa_sideload && mkdir -p /tmp/ipa_sideload/Payload
           cp -R build/sideload/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_sideload/Payload/
           (cd /tmp/ipa_sideload && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-iOS.ipa" Payload)
 
-          # 2. S2CGo-FullTunnel-iOS.ipa (Paid Apple Developer ID with Built-In VPN Tunnel)
+          # 2. S2CGo-FullTunnel-iOS.ipa (All-in-one S2C Go with Built-In P2P Loopback VPN)
           rm -rf /tmp/ipa_full && mkdir -p /tmp/ipa_full/Payload
           cp -R build/full/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_full/Payload/
           (cd /tmp/ipa_full && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-FullTunnel-iOS.ipa" Payload)
 
-          # 3. S2CGo-ZeroPC.tipa & S2CGo-ZeroPC.ipa (100% Zero-PC Direct CLSimulationManager for TrollStore / Jailbreak)
+          # 3. S2CGo-LocalVPN.ipa (Standalone LocalDevVPN P2P Loopback Tunnel App)
+          rm -rf /tmp/ipa_localvpn && mkdir -p /tmp/ipa_localvpn/Payload
+          cp -R build/localvpn/Build/Products/Release-iphoneos/S2CGoLocalVPN.app /tmp/ipa_localvpn/Payload/
+          (cd /tmp/ipa_localvpn && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-LocalVPN.ipa" Payload)
+
+          # 4. S2CGo-ZeroPC.tipa & S2CGo-ZeroPC.ipa (100% Zero-PC Direct CLSimulationManager for TrollStore / Jailbreak)
           rm -rf /tmp/ipa_zeropc && mkdir -p /tmp/ipa_zeropc/Payload
           cp -R build/zeropc/Build/Products/Release-iphoneos/S2CGo.app /tmp/ipa_zeropc/Payload/
-          # Embed com.apple.locationd.simulation & platform-application entitlements cleanly via ad-hoc codesign
           codesign --force --sign - --entitlements S2CGo/S2CGoZeroPC.entitlements --preserve-metadata=identifier /tmp/ipa_zeropc/Payload/S2CGo.app
           codesign -d --entitlements :- /tmp/ipa_zeropc/Payload/S2CGo.app
           (cd /tmp/ipa_zeropc && zip -qr "${GITHUB_WORKSPACE}/ios/dist/S2CGo-ZeroPC.tipa" Payload)

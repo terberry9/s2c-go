@@ -1,10 +1,12 @@
+import Darwin
 import NetworkExtension
 import os.log
 
-/// Local loopback Packet Tunnel Provider (10.7.0.1 / 10.7.0.0/24)
-/// Creates a local utun interface without routing normal internet traffic,
-/// enabling S2C Go to reach the iPhone's own lockdownd & CoreDevice developer
-/// services at 10.7.0.1:62078 completely on-device (no PC/Mac required).
+/// Local P2P Loopback Packet Tunnel Provider (compatible with LocalDevVPN / StosVPN protocol).
+/// Configures a virtual interface at 10.7.1.1/32 routing 10.7.0.1/32 into the tunnel while
+/// keeping all normal internet traffic untouched (`excludedRoutes = [.default()]`).
+/// Swaps IPv4 source and destination addresses in-place (preserving 1's-complement checksums)
+/// so the iPhone's own lockdownd & CoreDevice services accept connections on 10.7.0.1:62078.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let logger = Logger(subsystem: "com.s2cgo.app.tunnel", category: "LocalTunnel")
     private var isRunning = false
@@ -13,16 +15,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         options: [String: NSObject]?,
         completionHandler: @escaping (Error?) -> Void
     ) {
-        let tunnelAddress = (options?["tunnelAddress"] as? String) ?? "10.7.0.1"
-        let subnetMask = (options?["subnetMask"] as? String) ?? "255.255.255.0"
+        let providerConfig = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
+        let ifaceIP = (options?["TunnelIfaceIP"] as? String)
+            ?? (providerConfig?["TunnelIfaceIP"] as? String)
+            ?? "10.7.1.1"
+        let peerIP = (options?["TunnelPeerIP"] as? String)
+            ?? (providerConfig?["TunnelPeerIP"] as? String)
+            ?? "10.7.0.1"
 
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: tunnelAddress)
-        let ipv4 = NEIPv4Settings(addresses: [tunnelAddress], subnetMasks: [subnetMask])
+        let cleanIfaceIP = ifaceIP.components(separatedBy: "/").first ?? "10.7.1.1"
+        let cleanPeerIP = peerIP.components(separatedBy: "/").first ?? "10.7.0.1"
+
+        let ipv4 = NEIPv4Settings(addresses: [cleanIfaceIP], subnetMasks: ["255.255.255.255"])
         ipv4.includedRoutes = [
-            NEIPv4Route(destinationAddress: "10.7.0.0", subnetMask: subnetMask)
+            NEIPv4Route(destinationAddress: cleanPeerIP, subnetMask: "255.255.255.255")
         ]
-        // Keep all normal internet traffic off the loopback tunnel
         ipv4.excludedRoutes = [NEIPv4Route.default()]
+
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: cleanPeerIP)
         settings.ipv4Settings = ipv4
         settings.mtu = 1500
 
@@ -32,13 +42,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 return
             }
             if let error {
-                self.logger.error("Failed to configure S2C Go local tunnel: \(error.localizedDescription)")
+                self.logger.error("Failed to configure S2C Go P2P loopback tunnel: \(error.localizedDescription)")
                 completionHandler(error)
                 return
             }
             self.isRunning = true
-            self.logger.info("S2C Go local loopback tunnel active on \(tunnelAddress)")
-            self.drainPacketFlow()
+            self.logger.info("S2C Go loopback tunnel active: iface=\(cleanIfaceIP) <-> peer=\(cleanPeerIP)")
+            self.loopbackPackets()
             completionHandler(nil)
         }
     }
@@ -52,10 +62,25 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler()
     }
 
-    private func drainPacketFlow() {
-        packetFlow.readPackets { [weak self] _, _ in
+    /// Reads outbound IPv4 packets destined for 10.7.0.1, swaps src/dst IPv4 addresses,
+    /// and injects them back into the tunnel so iOS delivers them to its own lockdownd/remoted.
+    private func loopbackPackets() {
+        packetFlow.readPackets { [weak self] packets, protocols in
             guard let self, self.isRunning else { return }
-            self.drainPacketFlow()
+
+            var modified = packets
+            for i in modified.indices where protocols[i].int32Value == AF_INET && modified[i].count >= 20 {
+                modified[i].withUnsafeMutableBytes { rawBuffer in
+                    guard let ptr = rawBuffer.baseAddress?.assumingMemoryBound(to: UInt32.self) else { return }
+                    let src = ptr[3]
+                    let dst = ptr[4]
+                    ptr[3] = dst
+                    ptr[4] = src
+                }
+            }
+
+            self.packetFlow.writePackets(modified, withProtocols: protocols)
+            self.loopbackPackets()
         }
     }
 }
